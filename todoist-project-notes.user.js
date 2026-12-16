@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Todoist Project Notes
 // @namespace    bryn.todoist.project-notes
-// @version      1.44.3
+// @version      1.44.4
 // @description  Turns each project's description into an always-visible, click-to-edit markdown notes panel under the title, and tucks the header toolbar behind one small button.
 // @match        https://app.todoist.com/*
 // @homepageURL  https://github.com/brynhopewell/todoist-project-notes
@@ -1447,7 +1447,8 @@ var TPNCM=(()=>{var is=Object.defineProperty;var Cf=Object.getOwnPropertyDescrip
       else mail.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 23c6.075 0 11-4.925 11-11S18.075 1 12 1 1 5.925 1 12s4.925 11 11 11m-.711-16.5a.75.75 0 1 1 1.5 0v4.789H17.5a.75.75 0 0 1 0 1.5h-4.711V17.5a.75.75 0 0 1-1.5 0V12.79H6.5a.75.75 0 1 1 0-1.5h4.789z" clip-rule="evenodd"/></svg>';
       mail.addEventListener('click', e => { e.stopPropagation(); openQuickAdd(); });
       const ico = el('span', { className: 'tpn-ico' });
-      ico.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.75 11.5 12 4.25l8.25 7.25"/><path d="M5.75 10v9.5h12.5V10"/><path d="M10 19.5v-5h4v5"/></svg>';
+      // the same house Todoist draws beside the page title of a project whose icon is "home"
+      ico.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M9.895 4.323c1.209-1.032 3.009-1.032 4.217 0l4.758 4.066c.718.616 1.133 1.523 1.133 2.467v5.904c0 1.787-1.447 3.247-3.247 3.247H14.25c-.403 0-.743-.34-.743-.755v-3.248c0-.83-.68-1.498-1.498-1.498-.83 0-1.498.668-1.498 1.498v3.248c0 .415-.34.755-.755.755H7.252c-1.788 0-3.248-1.46-3.248-3.247v-5.904c0-.944.416-1.85 1.146-2.467zm3.248 1.145c-.655-.566-1.624-.566-2.278 0L6.119 9.522c-.39.34-.617.83-.617 1.334v5.904c0 .969.793 1.75 1.75 1.75h1.75v-2.506c0-1.649 1.346-2.996 3.008-2.996 1.65 0 2.996 1.347 2.996 2.996v2.505h1.75c.969 0 1.75-.78 1.75-1.75v-5.903c0-.504-.227-.995-.617-1.334z"/></svg>';
       b = el('div', { id: 'tpn-home-btn' }, [ico, el('span', { className: 'tpn-name' }), mail]);
       b.addEventListener('click', openHome);
     }
