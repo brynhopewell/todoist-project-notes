@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Todoist Project Notes
 // @namespace    bryn.todoist.project-notes
-// @version      1.44.0
+// @version      1.44.1
 // @description  Turns each project's description into an always-visible, click-to-edit markdown notes panel under the title, and tucks the header toolbar behind one small button.
 // @match        https://app.todoist.com/*
 // @homepageURL  https://github.com/brynhopewell/todoist-project-notes
@@ -1674,7 +1674,21 @@ var TPNCM=(()=>{var is=Object.defineProperty;var Cf=Object.getOwnPropertyDescrip
       if (sig !== last) {
         last = sig;
         const c = src.cloneNode(true);
-        c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+        // No two elements may share an id, so the copy's are dropped. Inside an icon they are renamed instead, along with
+        // whatever points at them: the selected Today icon cuts its date out with a mask found by id, and the original's
+        // mask stops working once the original is hidden.
+        const map = {};
+        c.querySelectorAll('[id]').forEach(e => { if (e.closest('svg')) { map[e.id] = e.id + '-tpn'; e.id = map[e.id]; } else e.removeAttribute('id'); });
+        const ids = Object.keys(map);
+        if (ids.length) c.querySelectorAll('svg *').forEach(e => {
+          for (const a of e.getAttributeNames()) {
+            const v = e.getAttribute(a);
+            if (!v || v.indexOf('#') < 0) continue;
+            let n = v;
+            ids.forEach(i => { n = n === '#' + i ? '#' + map[i] : n.split('#' + i + ')').join('#' + map[i] + ')'); });
+            if (n !== v) e.setAttribute(a, n);
+          }
+        });
         c.querySelectorAll('button').forEach(e => e.remove());
         row.textContent = '';
         row.appendChild(c);
