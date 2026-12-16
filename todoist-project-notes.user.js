@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Todoist Project Notes
 // @namespace    bryn.todoist.project-notes
-// @version      1.43.3
+// @version      1.44.0
 // @description  Turns each project's description into an always-visible, click-to-edit markdown notes panel under the title, and tucks the header toolbar behind one small button.
 // @match        https://app.todoist.com/*
 // @homepageURL  https://github.com/brynhopewell/todoist-project-notes
@@ -170,7 +170,7 @@ var TPNCM=(()=>{var is=Object.defineProperty;var Cf=Object.getOwnPropertyDescrip
     [data-tpn-ph] { position: fixed !important; left: var(--tpn-px, 0px); top: var(--tpn-py, 0px); width: 28px !important; height: 28px !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; opacity: 0 !important; pointer-events: none !important; z-index: -1 !important; }
     /* its replacement: a "My Projects" row at the top of Views (opens the all-projects page; + on hover) */
     #tpn-projrow { order: 4; position: relative; cursor: pointer; }
-    /* order inside Views: Today, Upcoming, Search, My Projects, then the rest as Todoist has them */
+    /* order inside Views: Upcoming, Search, My Projects, then the rest as Todoist has them (Today has its own row under Inbox) */
     [data-testid="app-sidebar-scrollable-container"] #top-menu { display: flex !important; flex-direction: column; }
     [data-testid="app-sidebar-scrollable-container"] #top-menu > * { order: 5; }
     [data-testid="app-sidebar-scrollable-container"] #top-menu > :has(a[href="/app/today"]) { order: 1; }
@@ -185,7 +185,10 @@ var TPNCM=(()=>{var is=Object.defineProperty;var Cf=Object.getOwnPropertyDescrip
 
     /* Inbox moves from Views to its own row above the project list (a live copy of Todoist's item, so icon, count and selected look carry over) */
     #top-menu #filter_inbox { display: none !important; }
-    #tpn-inboxrow { order: -4; margin-top: -4px; cursor: pointer; } /* closes the list's top padding so Home and Inbox read as one pair */
+    #tpn-inboxrow { order: -5; margin-top: -4px; cursor: pointer; } /* closes the list's top padding so Home and Inbox read as one pair */
+    /* Today follows Inbox, above the project list, in the same way; the sections' own 16px gap is closed so the two rows touch */
+    [data-testid="app-sidebar-scrollable-container"] #top-menu > :has(a[href="/app/today"]) { display: none !important; }
+    #tpn-todayrow { order: -4; margin-top: -16px; cursor: pointer; }
     /*</order>*/
 
   `;
@@ -1654,29 +1657,37 @@ var TPNCM=(()=>{var is=Object.defineProperty;var Cf=Object.getOwnPropertyDescrip
     projRow.classList.toggle('tpn-active', location.pathname.startsWith('/app/projects'));
   }
 
-  // ---------- sidebar: Inbox above the project list ----------
-  let inboxRow = null, inboxSig = '';
-  function ensureInboxRow() {
-    const menu = document.querySelector('[data-testid="app-sidebar-scrollable-container"] #top-menu');
-    const li = menu && menu.querySelector('#filter_inbox');
-    const src = li && li.firstElementChild;
-    if (!src) return;
-    if (!inboxRow) {
-      inboxRow = el('div', { id: 'tpn-inboxrow' });
-      inboxRow.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); go('/app/inbox'); });
-    }
-    const sig = src.outerHTML; // changes when the task count or the selected state does
-    if (sig !== inboxSig) {
-      inboxSig = sig;
-      const c = src.cloneNode(true);
-      c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
-      c.querySelectorAll('button').forEach(e => e.remove());
-      inboxRow.textContent = '';
-      inboxRow.appendChild(c);
-    }
-    const par = menu.parentElement;
-    if (inboxRow.parentElement !== par) par.appendChild(inboxRow); // position comes from its CSS order
+  // ---------- sidebar: Inbox and Today above the project list ----------
+  // Each is a live copy of Todoist's own item (so icon, count and selected look carry over), placed by its CSS order.
+  function topRow(id, path, find) {
+    let row = null, last = '';
+    return function () {
+      const menu = document.querySelector('[data-testid="app-sidebar-scrollable-container"] #top-menu');
+      const li = menu && find(menu);
+      const src = li && li.firstElementChild;
+      if (!src) return null;
+      if (!row) {
+        row = el('div', { id });
+        row.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); go(path); });
+      }
+      const sig = src.outerHTML; // changes when the task count, the date on the icon or the selected state does
+      if (sig !== last) {
+        last = sig;
+        const c = src.cloneNode(true);
+        c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+        c.querySelectorAll('button').forEach(e => e.remove());
+        row.textContent = '';
+        row.appendChild(c);
+      }
+      const par = menu.parentElement;
+      if (row.parentElement !== par) par.appendChild(row);
+      return row;
+    };
   }
+  let inboxRow = null;
+  const inboxRowMake = topRow('tpn-inboxrow', '/app/inbox', m => m.querySelector('#filter_inbox'));
+  const todayRowMake = topRow('tpn-todayrow', '/app/today', m => m.querySelector('li:has(a[href="/app/today"])'));
+  function ensureInboxRow() { inboxRow = inboxRowMake() || inboxRow; todayRowMake(); }
 
   // ---------- keep the panel attached as Todoist re-renders ----------
   // ---------- has Todoist changed under us? ----------
@@ -1738,7 +1749,7 @@ var TPNCM=(()=>{var is=Object.defineProperty;var Cf=Object.getOwnPropertyDescrip
   // ---------- settings: a small panel, opened from Todoist's account menu (top left) or the Tampermonkey menu ----------
   const OPTIONS = [
     ['optMail', true, 'Schedule-by-email button', 'Adds a button to the add-task box that moves the task into a Gmail draft to your Todoist Inbox (for Gmail’s Schedule send), in place of “Dictate tasks with Ramble”. The sidebar’s Add task row becomes a red plus beside Home.'],
-    ['optOrder', true, 'Projects and Inbox above Views', 'Sidebar order: Inbox and your projects first, then Views, Favourites and Apps. Off: Todoist’s own order.'],
+    ['optOrder', true, 'Projects and Inbox above Views', 'Sidebar order: Inbox, Today and your projects first, then Views, Favourites and Apps. Off: Todoist’s own order.'],
     ['optColour', true, 'Coloured headings and emphasis', 'In the live editor on dark themes: a different colour for each heading level, and for bold, italic and links. Off: plain text colours.'],
     ['live', true, 'Live preview notes editor', 'Notes are edited in place with formatting shown as you type. Off: the classic rendered view with a plain edit box.'],
     ['safe', false, 'Safe mode', 'Turns off every sidebar, badge and task-editor change; notes, tabs and history keep working. For when a Todoist update breaks something.'],
