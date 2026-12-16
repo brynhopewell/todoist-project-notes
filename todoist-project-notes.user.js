@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Todoist Project Notes
 // @namespace    bryn.todoist.project-notes
-// @version      1.44.1
+// @version      1.44.2
 // @description  Turns each project's description into an always-visible, click-to-edit markdown notes panel under the title, and tucks the header toolbar behind one small button.
 // @match        https://app.todoist.com/*
 // @homepageURL  https://github.com/brynhopewell/todoist-project-notes
@@ -1659,7 +1659,7 @@ var TPNCM=(()=>{var is=Object.defineProperty;var Cf=Object.getOwnPropertyDescrip
 
   // ---------- sidebar: Inbox and Today above the project list ----------
   // Each is a live copy of Todoist's own item (so icon, count and selected look carry over), placed by its CSS order.
-  function topRow(id, path, find) {
+  function topRow(id, path, find, fix) {
     let row = null, last = '';
     return function () {
       const menu = document.querySelector('[data-testid="app-sidebar-scrollable-container"] #top-menu');
@@ -1690,6 +1690,7 @@ var TPNCM=(()=>{var is=Object.defineProperty;var Cf=Object.getOwnPropertyDescrip
           }
         });
         c.querySelectorAll('button').forEach(e => e.remove());
+        if (fix) fix(c, src);
         row.textContent = '';
         row.appendChild(c);
       }
@@ -1700,7 +1701,27 @@ var TPNCM=(()=>{var is=Object.defineProperty;var Cf=Object.getOwnPropertyDescrip
   }
   let inboxRow = null;
   const inboxRowMake = topRow('tpn-inboxrow', '/app/inbox', m => m.querySelector('#filter_inbox'));
-  const todayRowMake = topRow('tpn-todayrow', '/app/today', m => m.querySelector('li:has(a[href="/app/today"])'));
+  // Selected, Todoist fills the Today icon in and cuts the date out of it. Here it keeps its outline, as beside the page
+  // title: the unselected drawing is remembered (it is only on the page while Today is not selected) and put back, in
+  // the selected colour, with the current date. Until one has been seen, Todoist's filled icon stays.
+  let todayIco = get('todayIco', '');
+  function todayFix(c, src) {
+    const own = src.querySelector('svg'), cut = own && own.querySelector('mask text');
+    if (own && !cut) {
+      const h = own.outerHTML;
+      if (h !== todayIco && h.length < 6000 && /^<svg[\s>]/.test(h) && !/<script|\son\w+\s*=/i.test(h)) { todayIco = h; GM_setValue('todayIco', h); }
+      return;
+    }
+    const svg = c.querySelector('svg');
+    if (!cut || !svg || !todayIco) return;
+    const t = document.createElement('template');
+    t.innerHTML = todayIco;
+    const n = t.content.firstElementChild, tx = n && n.querySelector('text');
+    if (!n || !tx) return;
+    tx.textContent = cut.textContent;
+    svg.replaceWith(n);
+  }
+  const todayRowMake = topRow('tpn-todayrow', '/app/today', m => m.querySelector('li:has(a[href="/app/today"])'), todayFix);
   function ensureInboxRow() { inboxRow = inboxRowMake() || inboxRow; todayRowMake(); }
 
   // ---------- keep the panel attached as Todoist re-renders ----------
